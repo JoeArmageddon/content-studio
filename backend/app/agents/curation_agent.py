@@ -12,6 +12,7 @@ scheduler.py).
 """
 from itertools import islice
 
+from app.agents.scriptwriter_agent import MAX_STORY_CHARS
 from app.core.db import SessionLocal
 from app.graph.state import PipelineState
 from app.services import insights, niche_gate
@@ -54,6 +55,8 @@ def run(state: PipelineState) -> PipelineState:
         key=lambda c: _virality_score(c) + _insight_boost(c.get("title", ""), reference_titles),
         reverse=True,
     )
+    # Stories the writer can read in full go first (stable sort keeps the ranking within each group).
+    ranked.sort(key=lambda c: len(c.get("content") or "") > MAX_STORY_CHARS)
 
     db = SessionLocal()
     try:

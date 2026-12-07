@@ -203,6 +203,11 @@ _THREAD_SUBREDDITS = {"askreddit", "askmen", "nostupidquestions"}
 _ARCTIC_COMMENTS_URL = "https://arctic-shift.photon-reddit.com/api/comments/search"
 _ANSWER_MIN_WORDS, _ANSWER_MAX_WORDS, _ANSWERS_PER_THREAD, _THREADS_TO_SCAN = 12, 130, 4, 12
 _URL_RE = re.compile(r"https?://|www\.", re.I)
+# Comments about the thread itself ("this gets asked every week") are not answers worth narrating.
+_META_ANSWER_RE = re.compile(
+    r"\b(this (sub|subreddit|thread|question|post)\b|on this sub\b|reposts?\b|reposted\b|asked (every|all the time)|"
+    r"(been|gets) (asked|posted)|how many times)", re.I,
+)
 # Question threads that make poor YouTube shorts (sexual, body-shaming, self-harm, politics) —
 # demonetisation / limited-ads risk and generally not what a general audience wants narrated.
 _RISKY_THREAD_RE = re.compile(
@@ -222,6 +227,7 @@ def _usable_answer(c: dict) -> bool:
         and c.get("author") not in ("AutoModerator", "[deleted]")
         and _ANSWER_MIN_WORDS <= n <= _ANSWER_MAX_WORDS
         and not _URL_RE.search(body)
+        and not _META_ANSWER_RE.search(body)
     )
 
 

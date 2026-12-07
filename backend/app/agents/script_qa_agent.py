@@ -17,7 +17,7 @@ _BANNED_PHRASES = [
 ]
 
 _MIN_WORDS = 80
-_MAX_WORDS = 220
+_MAX_WORDS = 175
 
 
 def run(state: PipelineState) -> PipelineState:
