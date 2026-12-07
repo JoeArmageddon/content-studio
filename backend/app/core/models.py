@@ -160,3 +160,21 @@ class FootageLibrary(Base):
     quality = Column(String, nullable=True)  # "1080p" | "legacy-720p"
     size_mb = Column(Integer, nullable=True)
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class Comment(Base):
+    """Public YouTube comments (and replies) on our channels, refreshed by
+    scripts/sync_youtube_stats.py and read by the dashboard's Comments page."""
+
+    __tablename__ = "video_comments"
+
+    id = Column(String, primary_key=True)  # YouTube comment id
+    channel_id = Column(Integer, ForeignKey("channels.id"), nullable=False)
+    youtube_video_id = Column(String, nullable=True)
+    parent_id = Column(String, nullable=True)  # set on replies
+    author = Column(String, nullable=True)
+    text = Column(Text, nullable=True)
+    likes = Column(Integer, default=0)
+    by_owner = Column(Boolean, default=False)  # written by the channel itself
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    fetched_at = Column(DateTime(timezone=True), default=_utcnow)

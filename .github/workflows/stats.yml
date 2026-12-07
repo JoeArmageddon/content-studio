@@ -26,4 +26,5 @@ jobs:
       - name: Sync stats
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
         run: python scripts/sync_youtube_stats.py

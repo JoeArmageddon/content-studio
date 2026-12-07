@@ -153,6 +153,20 @@ class Insight(Base):
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
 
+class Comment(Base):
+    __tablename__ = "video_comments"
+    id = Column(String, primary_key=True)
+    channel_id = Column(Integer, ForeignKey("channels.id"), nullable=False)
+    youtube_video_id = Column(String, nullable=True)
+    parent_id = Column(String, nullable=True)
+    author = Column(String, nullable=True)
+    text = Column(Text, nullable=True)
+    likes = Column(Integer, default=0)
+    by_owner = Column(Boolean, default=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    fetched_at = Column(DateTime(timezone=True))
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -494,6 +508,36 @@ def list_videos(
     videos = query.order_by(Video.id.desc()).offset(offset).limit(min(limit, 200)).all()
     chans = _channel_map(db)
     return [_video_dict(v, chans.get(v.channel_id)) for v in videos]
+
+
+@app.get("/api/comments")
+def list_comments(channel_key: Optional[str] = None, limit: int = 100, db: Session = Depends(get_db)):
+    """Comment threads, most recent activity first, each with its replies oldest first."""
+    chans = _channel_map(db)
+    query = db.query(Comment)
+    if channel_key:
+        ch = db.query(Channel).filter(Channel.key == channel_key).first()
+        query = query.filter(Comment.channel_id == (ch.id if ch else -1))
+    rows = query.order_by(Comment.published_at.asc()).all()
+    video_ids = {c.youtube_video_id for c in rows if c.youtube_video_id}
+    titles = dict(db.query(Video.youtube_video_id, Video.title).filter(Video.youtube_video_id.in_(video_ids)).all()) if video_ids else {}
+
+    def item(c):
+        ch = chans.get(c.channel_id)
+        return {
+            "id": c.id, "author": c.author, "text": c.text, "likes": c.likes or 0, "by_owner": bool(c.by_owner),
+            "published_at": c.published_at, "channel_key": ch.key if ch else None, "channel_name": ch.name if ch else None,
+            "video_id": c.youtube_video_id, "video_title": titles.get(c.youtube_video_id),
+            "url": f"https://www.youtube.com/watch?v={c.youtube_video_id}&lc={c.id}" if c.youtube_video_id else None,
+        }
+
+    threads = {c.id: {**item(c), "replies": []} for c in rows if not c.parent_id}
+    for c in rows:
+        if c.parent_id in threads:
+            threads[c.parent_id]["replies"].append(item(c))
+    latest = lambda t: max([x["published_at"] for x in [t, *t["replies"]] if x["published_at"]], default=datetime.min.replace(tzinfo=timezone.utc))
+    ordered = sorted(threads.values(), key=latest, reverse=True)
+    return {"total": len(rows), "threads": ordered[: max(1, min(limit, 300))]}
 
 
 @app.get("/api/stories")

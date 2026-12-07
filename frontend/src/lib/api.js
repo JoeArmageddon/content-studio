@@ -16,6 +16,7 @@ export const patchChannel = (key, body) => api.patch(`/channels/${key}`, body).t
 export const getRuns = (params) => get("/runs", params);
 export const getVideos = (params) => get("/videos", params);
 export const getStories = (params) => get("/stories", params);
+export const getComments = (params) => get("/comments", params);
 export const getLibrary = () => get("/library");
 export const getActions = () => get("/actions");
 export const getSystem = () => get("/system");

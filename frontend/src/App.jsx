@@ -3,6 +3,7 @@ import OverviewPage from "./pages/OverviewPage";
 import ChannelsPage from "./pages/ChannelsPage";
 import ChannelDetailPage from "./pages/ChannelDetailPage";
 import VideosPage from "./pages/VideosPage";
+import CommentsPage from "./pages/CommentsPage";
 import RunsPage from "./pages/RunsPage";
 import LibraryPage from "./pages/LibraryPage";
 import LearningPage from "./pages/LearningPage";
@@ -12,6 +13,7 @@ const NAV = [
   ["/", "Overview", true],
   ["/channels", "Channels"],
   ["/videos", "Videos"],
+  ["/comments", "Comments"],
   ["/runs", "Runs"],
   ["/library", "Footage"],
   ["/learning", "Learning"],
@@ -43,6 +45,7 @@ export default function App() {
           <Route path="/channels" element={<ChannelsPage />} />
           <Route path="/channels/:key" element={<ChannelDetailPage />} />
           <Route path="/videos" element={<VideosPage />} />
+          <Route path="/comments" element={<CommentsPage />} />
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/learning" element={<LearningPage />} />
