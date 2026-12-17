@@ -16,7 +16,7 @@ def run(state: PipelineState) -> PipelineState:
     subreddits = channel.get("subreddits", [])
 
     try:
-        candidates = reddit_client.fetch_stories(subreddits, limit=10)
+        candidates = reddit_client.fetch_stories(subreddits, limit=40)  # curation skips used ones, so keep a deep pool
     except Exception as exc:  # noqa: BLE001 — sourcing must not crash the whole run
         candidates = []
         state["error"] = f"Sourcing failed: {exc}"

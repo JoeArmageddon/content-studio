@@ -18,6 +18,14 @@ from app.core.config import settings
 # it out beats failing the whole run, and there is no other provider configured to fall back to.
 _GROQ_RATE_LIMIT_RETRIES = 3
 _MAX_RATE_LIMIT_WAIT = 30.0
+_DAILY_LIMIT_PAUSE = 900.0  # once a model's day is used up, skip it for this long instead of asking again
+_exhausted_until: dict[str, float] = {}
+
+
+def _is_daily_limit(exc: Exception) -> bool:
+    """A 429 about the per-day allowance (requests or tokens) will not clear within a retry or two."""
+    text = str(exc).lower()
+    return ("429" in text or "rate limit" in text) and ("per day" in text or "(rpd)" in text or "(tpd)" in text)
 
 
 def _rate_limit_wait(exc: Exception) -> float | None:
@@ -42,7 +50,7 @@ class LLMNotConfigured(RuntimeError):
     """Raised when neither GROQ_API_KEY nor GEMINI_API_KEY is set."""
 
 
-def _generate_groq(prompt: str, system: Optional[str], max_tokens: int, temperature: float) -> str:
+def _generate_groq(model: str, prompt: str, system: Optional[str], max_tokens: int, temperature: float) -> str:
     from groq import Groq  # imported lazily — only needed on this path
 
     client = Groq(api_key=settings.groq_api_key)
@@ -52,24 +60,46 @@ def _generate_groq(prompt: str, system: Optional[str], max_tokens: int, temperat
     messages.append({"role": "user", "content": prompt})
 
     extra = {}
-    if "gpt-oss" in settings.groq_model:
+    if "gpt-oss" in model:
         extra["reasoning_effort"] = "low"
         max_tokens += _REASONING_HEADROOM_TOKENS
 
     resp = client.chat.completions.create(
-        model=settings.groq_model,
+        model=model,
         messages=messages,
         max_tokens=max_tokens,
         temperature=temperature,
         **extra,
     )
     text = (resp.choices[0].message.content or "").strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()  # some models print their reasoning inline
     if not text:
         raise RuntimeError(
-            f"Groq model {settings.groq_model} returned empty content "
+            f"Groq model {model} returned empty content "
             f"(finish_reason={resp.choices[0].finish_reason})"
         )
     return text
+
+
+class _DailyLimit(RuntimeError):
+    """The model's per-day allowance is used up."""
+
+
+def _generate_groq_retrying(model: str, prompt: str, system: Optional[str], max_tokens: int, temperature: float) -> str:
+    """One model: wait out per-minute limits, but raise _DailyLimit straight away on a per-day one."""
+    for attempt in range(_GROQ_RATE_LIMIT_RETRIES + 1):
+        try:
+            return _generate_groq(model, prompt, system, max_tokens, temperature)
+        except Exception as exc:  # noqa: BLE001
+            if _is_daily_limit(exc):
+                _exhausted_until[model] = time.time() + _DAILY_LIMIT_PAUSE
+                raise _DailyLimit("daily limit") from exc
+            wait = _rate_limit_wait(exc)
+            if wait is None or attempt >= _GROQ_RATE_LIMIT_RETRIES:
+                raise
+            print(f"WARNING: Groq rate limit, waiting {wait:.0f}s then retrying ({attempt + 1}/{_GROQ_RATE_LIMIT_RETRIES})")
+            time.sleep(wait)
+    raise RuntimeError("unreachable")
 
 
 def _generate_gemini(prompt: str, system: Optional[str], max_tokens: int, temperature: float) -> str:
@@ -94,16 +124,18 @@ def generate(
     errors = []
 
     if settings.groq_api_key:
-        for attempt in range(_GROQ_RATE_LIMIT_RETRIES + 1):
+        models = [settings.groq_model] + [m.strip() for m in settings.groq_fallback_models.split(",") if m.strip()]
+        available = [m for m in models if _exhausted_until.get(m, 0) <= time.time()]
+        if not available:
+            errors.append("groq: every model has used its daily allowance")
+        for model in available:
             try:
-                return _generate_groq(prompt, system, max_tokens, temperature)
-            except Exception as exc:  # noqa: BLE001 — retry rate limits, else fall through to Gemini
-                wait = _rate_limit_wait(exc)
-                if wait is not None and attempt < _GROQ_RATE_LIMIT_RETRIES:
-                    print(f"WARNING: Groq rate limit, waiting {wait:.0f}s then retrying ({attempt + 1}/{_GROQ_RATE_LIMIT_RETRIES})")
-                    time.sleep(wait)
-                    continue
-                errors.append(f"groq: {exc}")
+                return _generate_groq_retrying(model, prompt, system, max_tokens, temperature)
+            except _DailyLimit as exc:
+                print(f"WARNING: Groq model {model} has used its daily allowance, trying the next one")
+                errors.append(f"groq {model}: {exc}")
+            except Exception as exc:  # noqa: BLE001 — another kind of failure: don't spend the other models' allowance on it
+                errors.append(f"groq {model}: {exc}")
                 break
 
     if settings.gemini_api_key:

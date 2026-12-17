@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # gone by Nov 2026) — configurable via GROQ_MODEL so a retirement is an
     # env-var change, not a code change.
     groq_model: str = "openai/gpt-oss-120b"
+    # Groq's free tier gives each model its own 100-requests-a-day allowance. When the main model's
+    # day is used up, the next one in this comma-separated list takes over instead of failing the run.
+    groq_fallback_models: str = "qwen/qwen3.8-27b,openai/gpt-oss-20b"  # best first (tested on real stories)
     gemini_api_key: Optional[str] = None
 
     # Voice (Voice Agent — Milestone 4). Kokoro (local, free, no key) is the
