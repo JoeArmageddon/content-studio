@@ -167,6 +167,12 @@ class Comment(Base):
     fetched_at = Column(DateTime(timezone=True))
 
 
+class StoryReserve(Base):
+    __tablename__ = "story_reserve"
+    channel_id = Column(Integer, ForeignKey("channels.id"), primary_key=True)
+    source_id = Column(String, primary_key=True)
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -739,6 +745,7 @@ def system(db: Session = Depends(get_db)):
         "database": {"ok": True, "rows": {
             "channels": db.query(func.count(Channel.id)).scalar(), "runs": db.query(func.count(Run.id)).scalar(),
             "videos": db.query(func.count(Video.id)).scalar(), "stories": db.query(func.count(Story.id)).scalar(),
+            "spare stories": db.query(func.count(StoryReserve.source_id)).scalar(),
         }},
         "github": gh,
         "schedule": {"pipeline_hours_utc": CRON_HOURS_UTC, "next_runs": _next_runs(6), "stats": STATS_CRON},

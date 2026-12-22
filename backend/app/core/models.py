@@ -178,3 +178,19 @@ class Comment(Base):
     by_owner = Column(Boolean, default=False)  # written by the channel itself
     published_at = Column(DateTime(timezone=True), nullable=True)
     fetched_at = Column(DateTime(timezone=True), default=_utcnow)
+
+
+class StoryReserve(Base):
+    """Unused stories banked while the source is healthy — see app.services.story_reserve."""
+
+    __tablename__ = "story_reserve"
+
+    channel_id = Column(Integer, ForeignKey("channels.id"), primary_key=True)
+    source_id = Column(String, primary_key=True)
+    source = Column(String, nullable=True)
+    title = Column(String, nullable=True)
+    content = Column(Text, nullable=True)
+    subreddit = Column(String, nullable=True)
+    score = Column(Integer, default=0)
+    num_comments = Column(Integer, default=0)
+    created_at = Column(DateTime(timezone=True), default=_utcnow)
