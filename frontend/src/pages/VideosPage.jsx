@@ -33,6 +33,7 @@ export function VideoCard({ v, showChannel = true }) {
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {v.youtube_url ? <a className="btn !px-2 !py-1 !text-xs" href={v.youtube_url} target="_blank" rel="noreferrer">YouTube ↗</a> : null}
+          {v.story_title && !v.subreddit && !v.story_url ? <span className="muted self-center text-[11px] font-semibold">Original fiction</span> : null}
           {v.story_url ? <a className="btn !px-2 !py-1 !text-xs" href={v.story_url} target="_blank" rel="noreferrer">{v.subreddit ? `r/${v.subreddit}` : "Reddit"} ↗</a> : null}
         </div>
       </div>

@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # day is used up, the next one in this comma-separated list takes over instead of failing the run.
     groq_fallback_models: str = "qwen/qwen3.8-27b,openai/gpt-oss-20b"  # best first (tested on real stories)
     gemini_api_key: Optional[str] = None
+    # When there is no story to use at all, write a new one (labelled as fiction). Set to false to turn off.
+    original_fiction_fallback: bool = True
 
     # Voice (Voice Agent — Milestone 4). Kokoro (local, free, no key) is the
     # engine — model files are downloaded once into DATA_DIR/models/kokoro/

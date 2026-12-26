@@ -11,6 +11,7 @@ competitor_scan_agent.py's docstring for why it's invoked lazily here
 rather than on its own schedule for this particular purpose.
 """
 import json
+import re
 
 from app.agents import competitor_scan_agent
 from app.graph.state import PipelineState
@@ -35,6 +36,19 @@ _SYSTEM = (
 )
 
 
+_FICTION_NOTE = "This is an original fictional story, not a real account. #fiction"
+_REAL_CLAIM_RE = re.compile(r"true\s*stor|real\s*stor|real[\s-]*life|actually\s+happened|really\s+happened|based\s+on", re.I)
+
+
+def _label_fiction(meta: dict, title_fallback: str) -> None:
+    """Deterministic, so an original story can never be published as if it were real."""
+    if _REAL_CLAIM_RE.search(meta["title"]):
+        meta["title"] = title_fallback[:100]
+    body = " ".join(w for w in re.split(r"(?<= )", meta["description"]) if not _REAL_CLAIM_RE.search(w)).replace("  ", " ")
+    meta["description"] = f"{_FICTION_NOTE}\n\n{body.strip()}"[:4900]
+    meta["tags"] = [t for t in meta["tags"] if not _REAL_CLAIM_RE.search(t)] + ["fiction"]
+
+
 def run(state: PipelineState) -> PipelineState:
     story = state.get("story") or {}
     channel = state.get("channel", {})
@@ -53,6 +67,9 @@ def run(state: PipelineState) -> PipelineState:
         "like 'The answers are wild'). Do NOT describe any single answer's anecdote in the title.\n"
         if is_thread else ""
     )
+    fiction = story.get("source") == "original"
+    if fiction:
+        thread_rule += "This is original FICTION. Never call it true or real, in the title, description or tags.\n"
     prompt = (
         f"{thread_rule}Channel niche: {channel.get('niche', 'general')}\n"
         f"Story title: {story.get('title', '')}\n"
@@ -77,6 +94,9 @@ def run(state: PipelineState) -> PipelineState:
     meta["title"] = strip_dashes(soften(meta.get("title"))) or "Untitled"
     meta["description"] = strip_dashes(soften(meta.get("description"))) or ""
     meta["tags"] = [strip_dashes(t) for t in (meta.get("tags") or []) if isinstance(t, str)]
+
+    if fiction:
+        _label_fiction(meta, title_fallback)
 
     credit = state.get("background_credit")
     if credit:

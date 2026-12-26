@@ -9,7 +9,7 @@ includes a short "what's working" note (own-channel + competitor findings,
 via app.services.insights) when recent data exists, so hook style isn't
 static over time.
 """
-from app.agents.scriptwriter_agent import THREAD_RULE, is_thread
+from app.agents.scriptwriter_agent import FICTION_RULE, THREAD_RULE, is_thread
 from app.graph.state import PipelineState
 from app.services import insights, llm_clients
 from app.services.content_filter import NO_DASH_RULE
@@ -41,6 +41,8 @@ def run(state: PipelineState) -> PipelineState:
         "any answer into your own experience.\n"
         if is_thread(story.get("content")) else ""
     )
+    if story.get("source") == "original":
+        thread_note += f"{FICTION_RULE}\n"
     prompt = (
         f"{thread_note}Channel niche: {channel.get('niche', 'general storytelling')}\n"
         f"Story title: {story.get('title', '')}\n"

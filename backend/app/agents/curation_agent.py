@@ -12,6 +12,7 @@ scheduler.py).
 """
 from itertools import islice
 
+from app.agents import original_story_agent
 from app.agents.scriptwriter_agent import MAX_STORY_CHARS
 from app.core.db import SessionLocal
 from app.graph.state import PipelineState
@@ -92,8 +93,10 @@ def run(state: PipelineState) -> PipelineState:
             chosen = _pick(db, channel, spares, reference_titles)[0] if spares else None
             if chosen:
                 print(f"{channel.get('key')}: nothing usable from the source, using a reserve story")
-                if (state.get("error") or "").startswith("Sourcing failed"):
-                    state.pop("error")
+        if chosen is None:  # nothing live, nothing banked: write a new one (fiction, labelled)
+            chosen = original_story_agent.write(db, channel)
+        if chosen and (state.get("error") or "").startswith("Sourcing failed"):
+            state.pop("error")
     finally:
         db.close()
 

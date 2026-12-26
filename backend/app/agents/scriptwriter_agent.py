@@ -87,6 +87,12 @@ _THREAD_SCRIPT_RULE = THREAD_RULE + (
 )
 
 
+FICTION_RULE = (
+    "This source is original fiction written for the channel. Never say or suggest it really happened "
+    "(no 'true story', no 'this actually happened'). "
+)
+
+
 def is_thread(content: str | None) -> bool:
     return (content or "").startswith("Question asked on r/")
 
@@ -151,6 +157,8 @@ def run(state: PipelineState) -> PipelineState:
     system = _SYSTEM_TEMPLATE.format(tone_hint=tone_hint, min_words=_MIN_WORDS, max_words=_MAX_WORDS)
     insight_context = insights.summarize_for_prompt(channel.get("id"))
     thread_note = f"{_THREAD_SCRIPT_RULE}\n\n" if is_thread(story["content"]) else ""
+    if story.get("source") == "original":
+        thread_note += f"{FICTION_RULE}\n\n"
     prompt = (
         f"{thread_note}Hook (start the script with this exact line): {hook}\n\n"
         f"Full story to retell:\n{story_text(story['content'])}\n"

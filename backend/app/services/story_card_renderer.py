@@ -151,6 +151,8 @@ def render_card(
     meta = _load_meta().get(key, {})
     name = meta.get("title") or channel.get("name") or (persona.get("handle") or "@storyteller").lstrip("@")
     subreddit = story.get("subreddit")
+    fiction = story.get("source") == "original"
+    byline = "Original fiction" if fiction else f"r/{subreddit}" if subreddit else ""
     hook_text = (hook_text or "").strip() or "You won't believe what happened next..."
 
     img = Image.new("RGBA", _CANVAS, (0, 0, 0, 0))
@@ -178,24 +180,28 @@ def render_card(
     img.alpha_composite(_avatar(key, name, _AVATAR_SIZE), (ax, ay))
 
     tx = ax + _AVATAR_SIZE + 22
-    two_line = bool(subreddit)
+    two_line = bool(byline)
     name_y = ay + (8 if two_line else (_AVATAR_SIZE - name_font.size) // 2 - 4)
     draw.text((tx, name_y), name, font=name_font, fill=_TEXT)
     _verified_tick(draw, int(tx + draw.textlength(name, font=name_font) + 12), name_y + 6)
     if two_line:
-        draw.text((tx, ay + 54), f"r/{subreddit}", font=sub_font, fill=_MUTED)
+        draw.text((tx, ay + 54), byline, font=sub_font, fill=_MUTED)
 
     hy = ay + _AVATAR_SIZE + 26
     for i, line in enumerate(hook_lines):
         draw.text((ax, hy + i * line_h), line, font=hook_font, fill=_TEXT)
 
     sy = hy + hook_block_h + 26
-    _heart(draw, ax, sy + 2, 30, _MUTED)
-    likes = _fmt_count(story.get("score"))
-    draw.text((ax + 42, sy), likes, font=stat_font, fill=_MUTED)
-    bx = ax + 42 + int(draw.textlength(likes, font=stat_font)) + 44
-    _bubble(draw, bx, sy + 2, 30, _MUTED)
-    draw.text((bx + 42, sy), _fmt_count(story.get("num_comments")), font=stat_font, fill=_MUTED)
+    if fiction:
+        draw.text((ax, sy), "FICTIONAL STORY", font=stat_font, fill=_BLUE)
+    elif story.get("score"):
+        _heart(draw, ax, sy + 2, 30, _MUTED)
+        likes = _fmt_count(story.get("score"))
+        draw.text((ax + 42, sy), likes, font=stat_font, fill=_MUTED)
+        if story.get("num_comments"):
+            bx = ax + 42 + int(draw.textlength(likes, font=stat_font)) + 44
+            _bubble(draw, bx, sy + 2, 30, _MUTED)
+            draw.text((bx + 42, sy), _fmt_count(story.get("num_comments")), font=stat_font, fill=_MUTED)
     share_w = int(draw.textlength("Share", font=stat_font))
     sx = x0 + card_w - _CARD_PADDING - share_w
     draw.text((sx, sy), "Share", font=stat_font, fill=_MUTED)

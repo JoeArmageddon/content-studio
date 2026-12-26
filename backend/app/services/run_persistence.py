@@ -72,7 +72,7 @@ def finalize_run(db: Session, run: Run, channel: Channel, final_state: dict) -> 
             status="published" if published else "draft",
             youtube_video_id=final_state.get("youtube_video_id"),
             story_title=(story_data or {}).get("title"),
-            story_url=(f"https://www.reddit.com/comments/{story_data['source_id']}" if (story_data or {}).get("source_id") else None),
+            story_url=(f"https://www.reddit.com/comments/{story_data['source_id']}" if (story_data or {}).get("source_id") and story_data.get("source") == "reddit" else None),
             subreddit=(story_data or {}).get("subreddit"),
             # Needed by the Publisher Agent's daily-cap check (counts today's
             # published videos) — was missing entirely before Milestone 6,

@@ -102,7 +102,7 @@ export default function OverviewPage() {
         <Stat
           label="Pipeline success"
           value={rate === null ? "–" : `${rate}%`}
-          sub={`${h.done_7d} ok · ${h.failed_7d} failed · since go-live`}
+          sub={`${h.done_7d} ok · ${h.failed_7d} failed · last 7 days`}
           tone={rate === null ? undefined : rate >= 80 ? "ok" : rate < 50 ? "bad" : undefined}
         />
         <Stat label="Channels live" value={`${t.active}/${t.channels}`} sub={`${t.hd_footage} with HD footage`} />
